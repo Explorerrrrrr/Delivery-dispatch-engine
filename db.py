@@ -33,7 +33,7 @@ class CourierBase(Base):
 
 class OrderBase(Base):
     __tablename__ = "orders"
-    id: Mapped[UUID] = mapped_column(unique=True, primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
     idempotency_key: Mapped[str | None] = mapped_column(unique=True, index=True, default=None)
     status: Mapped[OrderStatus] = mapped_column(Enum(OrderStatus, native_enum=False))
     weight: Mapped[float] = mapped_column()
@@ -77,27 +77,39 @@ def get_db():
     with SessionLocal() as session:
         try:
             yield session
-            session.commit()
         except:
             session.rollback()
             raise
 
 def addCourier(courier: CourierBase, session):
     session.add(courier)
+    session.commit()
 
 def addOrder(order: OrderBase, session):
-    session.add(order)
+    try:
+        session.add(order)
+        session.commit()
+        return order
+    except IntegrityError:
+        session.rollback()
+        if order.idempotency_key is None:
+            raise
+        return getOrderByIdempotencyKey(session, order.idempotency_key)
+
 
 def getOrder(uuid: UUID, session):
     statement = select(OrderBase).where(OrderBase.id == uuid)
-    try:
-        db_obj = session.scalars(statement).one_or_none()
-        return db_obj
-    except NoResultFound:
-        raise
+    db_obj = session.scalars(statement).one_or_none()
+    return db_obj
+
+def getOrderByIdempotencyKey(db: Session, key: str):
+    statement = select(OrderBase).where(OrderBase.idempotency_key == key)
+    db_obj = db.scalars(statement).one_or_none()
+    return db_obj
 
 def updateOrder(order : OrderBase, session) -> None:
     session.merge(order)
+    session.commit()
 
 def getCourier(uuid: UUID, session):
     statement = select(CourierBase).where(CourierBase.id == uuid)
@@ -149,6 +161,4 @@ def appendOrder(db: Session, order: OrderBase):
 
 # Endpoint
 def pullOrderByIdempotencyKey(db: Session, key: str):
-    statement = select(OrderBase).where(OrderBase.idempotency_key == key)
-    db_obj = db.scalars(statement).one_or_none()
-    return db_obj
+    return getOrderByIdempotencyKey(db, key)

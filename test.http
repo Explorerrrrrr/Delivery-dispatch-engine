@@ -35,3 +35,5 @@ Idempotency-Key: abc-1235
   "weight": 10,
   "deadline": "2026-12-05T15:00:00+03:00"
 }
+###
+GET http://localhost:8000/api/v1/orders/
