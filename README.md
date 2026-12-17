@@ -11,6 +11,8 @@ Full request and response schemas can be explored and tested in the interactive 
 | `POST` | `/api/v1/couriers` | Register a new courier with transport type and coordinates (sets status to available). |
 | `PATCH` | `/api/v1/couriers/{id}` | Update a courier's availability status or current coordinates. |
 | `POST` | `/api/v1/orders` | Create a new delivery order (supports `Idempotency-Key` header to prevent duplicate orders). |
+| `GET` | `api/v1/orders/{id}` | Get an order by its id. |
+| `POST` | `api/v1/orders/{id}/status` | Change the order's status (checks for correct state transition) |
 
 ## How to Run
 
@@ -20,10 +22,16 @@ Full request and response schemas can be explored and tested in the interactive 
    cd Delivery-dispatch-engine
    ```
 
-2. **Start the application and database:**
+2. **Create a password.txt file inside db folder:**
+   `password.txt` should contain only one string that will be used as password for a database.
+
+3. **Create an .env file from .env.example example.**
+   Copy all the keys from example eviroment file and enter in your values.
+
+4. **Start the application and database:**
    ```bash
    docker compose up --build
    ```
 
-3. **Access the API:**
+5. **Access the API:**
    Once running, open the interactive API docs at `http://localhost:8000/docs`.

@@ -5,9 +5,11 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import NoResultFound, IntegrityError
-from sqlalchemy import DateTime, ForeignKey, create_engine, Enum, select
+from sqlalchemy import DateTime, ForeignKey, create_engine, Enum, select, URL
 from uuid import UUID
 from models import *
+import os
+from pathlib import Path
 
 class Base(DeclarativeBase):
 	pass
@@ -35,7 +37,7 @@ class OrderBase(Base):
     __tablename__ = "orders"
     id: Mapped[UUID] = mapped_column(primary_key=True)
     idempotency_key: Mapped[str | None] = mapped_column(unique=True, index=True, default=None)
-    status: Mapped[OrderStatus] = mapped_column(Enum(OrderStatus, native_enum=False))
+    status: Mapped[orderStatus] = mapped_column(Enum(orderStatus, native_enum=False))
     weight: Mapped[float] = mapped_column()
     deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -65,7 +67,21 @@ class OrderBase(Base):
         self.dropoff_lon = value.lon
 
 
-DB_URL = "postgresql+psycopg2://postgres:secretpass@db:5432/delivery_agency_engine_db"
+def _read_db_password() -> str:
+  password_file = os.getenv("POSTGRES_PASSWORD_FILE")
+  if password_file:
+    return Path(password_file).read_text(encoding="utf-8").strip()
+  return os.environ["POSTGRES_PASSWORD"]
+
+DB_URL = URL.create(
+    drivername="postgresql+psycopg2",
+    username=os.environ["DB_USER"],
+    password=_read_db_password(),
+    host=os.environ["DB_HOST"],
+    port=int(os.environ["DB_PORT"]),
+    database=os.environ["DB_NAME"],
+)
+
 engine = create_engine(DB_URL, echo=True)
 
 def create_db_and_tables() -> None:
@@ -81,11 +97,11 @@ def get_db():
             session.rollback()
             raise
 
-def addCourier(courier: CourierBase, session):
+def add_courier(courier: CourierBase, session):
     session.add(courier)
     session.commit()
 
-def addOrder(order: OrderBase, session):
+def add_order(order: OrderBase, session):
     try:
         session.add(order)
         session.commit()
@@ -94,34 +110,30 @@ def addOrder(order: OrderBase, session):
         session.rollback()
         if order.idempotency_key is None:
             raise
-        return getOrderByIdempotencyKey(session, order.idempotency_key)
+        return get_order_by_idempotency_key(session, order.idempotency_key)
 
 
-def getOrder(uuid: UUID, session):
+def get_order(uuid: UUID, session):
     statement = select(OrderBase).where(OrderBase.id == uuid)
     db_obj = session.scalars(statement).one_or_none()
     return db_obj
 
-def getOrderByIdempotencyKey(db: Session, key: str):
+def get_order_by_idempotency_key(db: Session, key: str):
     statement = select(OrderBase).where(OrderBase.idempotency_key == key)
     db_obj = db.scalars(statement).one_or_none()
     return db_obj
 
-def updateOrder(order : OrderBase, session) -> None:
-    session.merge(order)
-    session.commit()
-
-def getCourier(uuid: UUID, session):
+def get_courier(uuid: UUID, session):
     statement = select(CourierBase).where(CourierBase.id == uuid)
     db_obj = session.scalars(statement).one_or_none()
     return db_obj
 
-def updateCourier(courier : CourierBase, session) -> None:
+def update_courier(courier : CourierBase, session) -> None:
 	session.merge(courier)
 
 # Endpoint
-def updateCourierData(db: Session, id: UUID, status: Status | None = None, location: Location | None = None):
-    courier = getCourier(id, db)
+def update_courier_data(db: Session, id: UUID, status: Status | None = None, location: Location | None = None):
+    courier = get_courier(id, db)
     if courier is None:
         return courier
     if status is not None:
@@ -131,34 +143,36 @@ def updateCourierData(db: Session, id: UUID, status: Status | None = None, locat
     return courier
 
 # Endpoint
-def pullCourier(db: Session, uuid: UUID):
-    return getCourier(uuid, db)
+def pull_courier(db: Session, uuid: UUID):
+    return get_courier(uuid, db)
 
 
 # Endpoint
-def appendCourier(db: Session, courier: CourierBase):
-    addCourier(courier, db)
+def append_courier(db: Session, courier: CourierBase):
+    add_courier(courier, db)
     return courier
 
 
 # Endpoint
-def updateOrderData(db: Session, id: UUID, status: OrderStatus | None = None):
-    order = getOrder(id, db)
+def update_order_data(db: Session, id: UUID, status: orderStatus | None = None):
+    order = get_order(id, db)
     if order is None:
         return order
     if status is not None:
         order.status = status
+        db.commit()
+        db.refresh(order)
         return order
 
 # Endpoint
-def pullOrder(db: Session, uuid: UUID):
-    return getOrder(uuid, db)
+def pull_order(db: Session, uuid: UUID):
+    return get_order(uuid, db)
 
 # Endpoint
-def appendOrder(db: Session, order: OrderBase):
-    addOrder(order, db)
+def append_order(db: Session, order: OrderBase):
+    add_order(order, db)
     return order
 
 # Endpoint
-def pullOrderByIdempotencyKey(db: Session, key: str):
-    return getOrderByIdempotencyKey(db, key)
+def pull_order_by_idempotency_key(db: Session, key: str):
+    return get_order_by_idempotency_key(db, key)

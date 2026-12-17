@@ -2,6 +2,12 @@ services:
   app:
     build:
       context: .
+    secrets:
+      - db-password
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
     ports:
       - 8000:8000
     depends_on:
@@ -15,8 +21,11 @@ services:
       - db-password
     volumes:
     - db-data:/var/lib/postgresql
+    env_file:
+      - .env
     environment:
-      - POSTGRES_DB=delivery_agency_engine_db
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
       - POSTGRES_PASSWORD_FILE=/run/secrets/db-password
     expose:
       - 5432

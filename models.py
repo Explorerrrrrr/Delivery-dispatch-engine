@@ -16,37 +16,51 @@ class Location(BaseModel):
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
 
-class CreateCourier(BaseModel):
+class createCourier(BaseModel):
     name: str
     transport: Transport
     location: Location
 
-class UpdateCourier(BaseModel):
+class updateCourier(BaseModel):
     status: Status | None = None
     location: Location | None = None
 
-class Courier(CreateCourier):
+class Courier(createCourier):
     id: UUID
     status: Status
 
-class OrderStatus(StrEnum):
+class orderStatus(StrEnum):
     CREATED = "CREATED" 
     ASSIGNED = "ASSIGNED"
     PICKED_UP = "PICKED_UP"
     DELIVERED = "DELIVERED"
     CANCELLED = "CANCELLED"
 
-class CreateOrder(BaseModel):
+class OrderStatusUpdate(BaseModel):
+    status: orderStatus
+
+ALLOWED_TRANSITIONS: dict[orderStatus, set[orderStatus]] = {
+    orderStatus.CREATED : {orderStatus.ASSIGNED, orderStatus.CANCELLED},
+    orderStatus.ASSIGNED : {orderStatus.PICKED_UP, orderStatus.CANCELLED},
+    orderStatus.PICKED_UP : {orderStatus.DELIVERED, orderStatus.CANCELLED},
+    orderStatus.DELIVERED : set(),
+    orderStatus.CANCELLED : set()
+}
+
+class createOrder(BaseModel):
     pickup_location : Location
     dropoff_location : Location
     weight: float = Field(..., gt=0)
     deadline: AwareDatetime
 
+class updateOrder(BaseModel):
+    status : orderStatus
+
 class Order(BaseModel):
     id: UUID
     pickup_location: Location
     dropoff_location: Location
-    status: OrderStatus
+    status: orderStatus
     weight: float = Field(..., gt=0)
     deadline: AwareDatetime
     courier_id: UUID | None
