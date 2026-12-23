@@ -13,6 +13,7 @@ Full request and response schemas can be explored and tested in the interactive 
 | `POST` | `/api/v1/orders` | Create a new delivery order (supports `Idempotency-Key` header to prevent duplicate orders). |
 | `GET` | `api/v1/orders/{id}` | Get an order by its id. |
 | `POST` | `api/v1/orders/{id}/status` | Change the order's status (checks for correct state transition) |
+| `POST` | `/api/v1/dispatch` | Distribute all orders between couriers (checks/prevents assigning multiple orders to a courier) |
 
 ## How to Run
 
@@ -20,6 +21,7 @@ Full request and response schemas can be explored and tested in the interactive 
    ```bash
    git clone https://github.com/Explorerrrrrr/Delivery-dispatch-engine.git
    cd Delivery-dispatch-engine
+   cp .env.example .env
    ```
 
 2. **Create a password.txt file inside db folder:**

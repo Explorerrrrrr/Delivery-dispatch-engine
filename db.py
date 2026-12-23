@@ -97,25 +97,25 @@ def get_db():
             session.rollback()
             raise
 
-def add_courier(courier: CourierBase, session):
-    session.add(courier)
-    session.commit()
+def add_courier(db: Session, courier: CourierBase):
+    db.add(courier)
+    db.commit()
 
-def add_order(order: OrderBase, session):
+def add_order(db: Session, order: OrderBase):
     try:
-        session.add(order)
-        session.commit()
+        db.add(order)
+        db.commit()
         return order
     except IntegrityError:
-        session.rollback()
+        db.rollback()
         if order.idempotency_key is None:
             raise
-        return get_order_by_idempotency_key(session, order.idempotency_key)
+        return get_order_by_idempotency_key(db, order.idempotency_key)
 
 
-def get_order(uuid: UUID, session):
+def get_order(db: Session, uuid: UUID):
     statement = select(OrderBase).where(OrderBase.id == uuid)
-    db_obj = session.scalars(statement).one_or_none()
+    db_obj = db.scalars(statement).one_or_none()
     return db_obj
 
 def get_order_by_idempotency_key(db: Session, key: str):
@@ -123,56 +123,30 @@ def get_order_by_idempotency_key(db: Session, key: str):
     db_obj = db.scalars(statement).one_or_none()
     return db_obj
 
-def get_courier(uuid: UUID, session):
+def get_courier(db: Session, uuid: UUID):
     statement = select(CourierBase).where(CourierBase.id == uuid)
-    db_obj = session.scalars(statement).one_or_none()
+    db_obj = db.scalars(statement).one_or_none()
     return db_obj
 
-def update_courier(courier : CourierBase, session) -> None:
-	session.merge(courier)
-
-# Endpoint
 def update_courier_data(db: Session, id: UUID, status: Status | None = None, location: Location | None = None):
-    courier = get_courier(id, db)
+    courier = get_courier(db, id)
     if courier is None:
         return courier
     if status is not None:
         courier.status = status
     if location is not None:
         courier.location = location
+    db.commit()
     return courier
 
-# Endpoint
-def pull_courier(db: Session, uuid: UUID):
-    return get_courier(uuid, db)
-
-
-# Endpoint
-def append_courier(db: Session, courier: CourierBase):
-    add_courier(courier, db)
-    return courier
-
-
-# Endpoint
 def update_order_data(db: Session, id: UUID, status: orderStatus | None = None):
-    order = get_order(id, db)
+    order = get_order(db, id)
     if order is None:
-        return order
+        return None
     if status is not None:
         order.status = status
         db.commit()
         db.refresh(order)
-        return order
-
-# Endpoint
-def pull_order(db: Session, uuid: UUID):
-    return get_order(uuid, db)
-
-# Endpoint
-def append_order(db: Session, order: OrderBase):
-    add_order(order, db)
     return order
 
-# Endpoint
-def pull_order_by_idempotency_key(db: Session, key: str):
-    return get_order_by_idempotency_key(db, key)
+#def 
